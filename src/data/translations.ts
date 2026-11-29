@@ -1,0 +1,43 @@
+import type { Language } from '../types'
+
+export const translations: Record<Language, Record<string, string>> = {
+  en: {
+    home: 'Home', search: 'Search', routes: 'Routes', saved: 'Saved', profile: 'Profile',
+    findWay: 'Find your next way across Mysore.', explore: 'Explore the city with clarity.',
+    searchPlaceholder: 'Search bus, route, stop or destination', nearby: 'Stops to explore',
+    recent: 'Recent searches', notifications: 'Notifications', routeSearch: 'Route search',
+    from: 'From / Origin', to: 'To / Destination', swap: 'Swap', searchRoutes: 'Search routes',
+    save: 'Save bus', savedLabel: 'Saved', remove: 'Remove', demo: 'DEMO – SIMULATED DATA',
+    staticMap: 'Static demo map · live GPS is not connected', details: 'Bus details',
+    signIn: 'Sign in', createAccount: 'Create account', appearance: 'Appearance', language: 'Language',
+    light: 'Light', dark: 'Dark', noSaved: 'No saved buses yet', noResults: 'No matching demo buses',
+    unavailable: 'Not connected yet', viewAll: 'View all', close: 'Close', clear: 'Clear',
+    profileTag: 'Passenger profile', preferences: 'Preferences', advanced: 'Advanced access',
+  },
+  kn: {
+    home: 'ಮುಖಪುಟ', search: 'ಹುಡುಕಿ', routes: 'ಮಾರ್ಗಗಳು', saved: 'ಉಳಿಸಿದವು', profile: 'ಪ್ರೊಫೈಲ್',
+    findWay: 'ಮೈಸೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಮುಂದಿನ ದಾರಿ ಹುಡುಕಿ.', explore: 'ನಗರವನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಅನ್ವೇಷಿಸಿ.',
+    searchPlaceholder: 'ಬಸ್, ಮಾರ್ಗ, ನಿಲ್ದಾಣ ಅಥವಾ ಗಮ್ಯಸ್ಥಾನ ಹುಡುಕಿ', nearby: 'ಅನ್ವೇಷಿಸಬಹುದಾದ ನಿಲ್ದಾಣಗಳು',
+    recent: 'ಇತ್ತೀಚಿನ ಹುಡುಕಾಟಗಳು', notifications: 'ಅಧಿಸೂಚನೆಗಳು', routeSearch: 'ಮಾರ್ಗ ಹುಡುಕಾಟ',
+    from: 'ಇಂದ / ಮೂಲ', to: 'ಗೆ / ಗಮ್ಯಸ್ಥಾನ', swap: 'ಬದಲಿಸಿ', searchRoutes: 'ಮಾರ್ಗ ಹುಡುಕಿ',
+    save: 'ಬಸ್ ಉಳಿಸಿ', savedLabel: 'ಉಳಿಸಲಾಗಿದೆ', remove: 'ತೆಗೆದುಹಾಕಿ', demo: 'ಡೆಮೊ – ಅನುಕರಿಸಿದ ಮಾಹಿತಿ',
+    staticMap: 'ಸ್ಥಿರ ಡೆಮೊ ನಕ್ಷೆ · ಲೈವ್ GPS ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ', details: 'ಬಸ್ ವಿವರಗಳು',
+    signIn: 'ಸೈನ್ ಇನ್', createAccount: 'ಖಾತೆ ತೆರೆಯಿರಿ', appearance: 'ನೋಟ', language: 'ಭಾಷೆ',
+    light: 'ಬೆಳಕು', dark: 'ಕತ್ತಲೆ', noSaved: 'ಇನ್ನೂ ಯಾವುದೇ ಉಳಿಸಿದ ಬಸ್ ಇಲ್ಲ', noResults: 'ಹೊಂದಾಣಿಕೆಯ ಡೆಮೊ ಬಸ್ ಇಲ್ಲ',
+    unavailable: 'ಇನ್ನೂ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ', viewAll: 'ಎಲ್ಲಾ ನೋಡಿ', close: 'ಮುಚ್ಚಿ', clear: 'ಅಳಿಸಿ',
+    profileTag: 'ಪ್ರಯಾಣಿಕರ ಪ್ರೊಫೈಲ್', preferences: 'ಆದ್ಯತೆಗಳು', advanced: 'ಮುನ್ನಡೆದ ಪ್ರವೇಶ',
+  },
+  hi: {
+    home: 'होम', search: 'खोजें', routes: 'मार्ग', saved: 'सेव किए', profile: 'प्रोफ़ाइल',
+    findWay: 'मैसूर में अपना अगला रास्ता खोजें।', explore: 'शहर को स्पष्टता से देखें।',
+    searchPlaceholder: 'बस, मार्ग, स्टॉप या गंतव्य खोजें', nearby: 'देखने योग्य स्टॉप',
+    recent: 'हाल की खोजें', notifications: 'सूचनाएं', routeSearch: 'मार्ग खोज',
+    from: 'से / मूल', to: 'तक / गंतव्य', swap: 'बदलें', searchRoutes: 'मार्ग खोजें',
+    save: 'बस सेव करें', savedLabel: 'सेव है', remove: 'हटाएं', demo: 'डेमो – सिम्युलेटेड डेटा',
+    staticMap: 'स्थिर डेमो मानचित्र · लाइव GPS कनेक्ट नहीं है', details: 'बस विवरण',
+    signIn: 'साइन इन', createAccount: 'खाता बनाएं', appearance: 'दिखावट', language: 'भाषा',
+    light: 'लाइट', dark: 'डार्क', noSaved: 'अभी कोई बस सेव नहीं है', noResults: 'कोई मिलती डेमो बस नहीं',
+    unavailable: 'अभी कनेक्ट नहीं है', viewAll: 'सब देखें', close: 'बंद करें', clear: 'साफ करें',
+    profileTag: 'यात्री प्रोफ़ाइल', preferences: 'पसंद', advanced: 'उन्नत पहुंच',
+  },
+}

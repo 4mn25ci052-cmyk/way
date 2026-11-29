@@ -1,0 +1,9 @@
+{
+  "routes": [
+    { "path": "/", "title": "WAY — Home" },
+    { "path": "/search", "title": "WAY — Search" },
+    { "path": "/routes", "title": "WAY — Routes" },
+    { "path": "/saved", "title": "WAY — Saved buses" },
+    { "path": "/profile", "title": "WAY — Profile" }
+  ]
+}
