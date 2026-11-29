@@ -38,10 +38,13 @@ import {
 } from 'lucide-react'
 import { demoBuses } from './data/demoBuses'
 import { translations } from './data/translations'
+import { TrackingCard, TrackingMap, JourneyRoutePreview } from './components/TrackingPanels'
+import { useBusTracking, type BusTrackingState } from './hooks/useBusTracking'
 import { useSwipeTabs } from './hooks/useSwipeTabs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { readStorage, writeStorage } from './lib/storage'
 import type { DemoBus, Language, TabId, Theme } from './types'
+import { mapPointFromGps, type MapPoint } from './services/tracking'
 
 type AuthMode = 'login' | 'register' | 'recovery'
 
@@ -76,6 +79,7 @@ function App() {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [pickupStop, setPickupStop] = useState<string | null>(null)
   const mainRef = useRef<HTMLElement>(null)
 
   const t = useCallback((key: string) => translations[language][key] ?? translations.en[key] ?? key, [language])
@@ -117,6 +121,7 @@ function App() {
   }, [query])
 
   const selectedBus = demoBuses.find((bus) => bus.id === selectedBusId) ?? null
+  const tracking = useBusTracking(selectedBus, pickupStop, activeTab === 'home' || activeTab === 'search')
 
   const rememberSearch = (value: string) => {
     const next = value.trim()
@@ -136,6 +141,7 @@ function App() {
 
   const selectBus = (bus: DemoBus) => {
     setSelectedBusId(bus.id)
+    setPickupStop((current) => current && bus.stops.includes(current) ? current : bus.stops[0] ?? null)
     rememberSearch(bus.name)
   }
 
@@ -201,8 +207,8 @@ function App() {
         {notificationsOpen && <NotificationPopover onClose={() => setNotificationsOpen(false)} t={t} />}
 
         <div className="tab-viewport">
-          {activeTab === 'home' && <HomeView t={t} query={query} setQuery={setQuery} submitSearch={submitSearch} selectedBus={selectedBus} selectBus={selectBus} savedIds={savedIds} toggleSaved={toggleSaved} goToTab={goToTab} recentSearches={recentSearches} />}
-          {activeTab === 'search' && <SearchView t={t} query={query} setQuery={setQuery} filteredBuses={filteredBuses} selectedBusId={selectedBusId} selectBus={selectBus} savedIds={savedIds} toggleSaved={toggleSaved} rememberSearch={rememberSearch} recentSearches={recentSearches} />}
+          {activeTab === 'home' && <HomeView t={t} query={query} setQuery={setQuery} submitSearch={submitSearch} selectedBus={selectedBus} selectBus={selectBus} savedIds={savedIds} toggleSaved={toggleSaved} goToTab={goToTab} recentSearches={recentSearches} tracking={tracking} pickupStop={pickupStop} onPickupChange={setPickupStop} />}
+          {activeTab === 'search' && <SearchView t={t} query={query} setQuery={setQuery} filteredBuses={filteredBuses} selectedBusId={selectedBusId} selectBus={selectBus} savedIds={savedIds} toggleSaved={toggleSaved} rememberSearch={rememberSearch} recentSearches={recentSearches} tracking={tracking} pickupStop={pickupStop} onPickupChange={setPickupStop} />}
           {activeTab === 'routes' && <RoutesView t={t} selectBus={selectBus} savedIds={savedIds} toggleSaved={toggleSaved} />}
           {activeTab === 'saved' && <SavedView t={t} savedIds={savedIds} goToTab={goToTab} selectBus={selectBus} toggleSaved={toggleSaved} />}
           {activeTab === 'profile' && <ProfileView t={t} theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} isAuthenticated={isAuthenticated} setAuthMode={setAuthMode} handleLogout={handleLogout} savedCount={savedIds.length} goToTab={goToTab} />}
@@ -231,26 +237,28 @@ function PageHeading({ eyebrow, title, description, action }: { eyebrow: string;
   return <div className="page-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="heading-description">{description}</p></div>{action}</div>
 }
 
-function HomeView({ t, query, setQuery, submitSearch, selectedBus, selectBus, savedIds, toggleSaved, goToTab, recentSearches }: ViewProps & { query: string; setQuery: (value: string) => void; submitSearch: (event?: FormEvent) => void; selectedBus: DemoBus | null; selectBus: (bus: DemoBus) => void; savedIds: string[]; toggleSaved: (id: string) => void; goToTab: (id: TabId) => void; recentSearches: string[] }) {
+function HomeView({ t, query, setQuery, submitSearch, selectedBus, selectBus, savedIds, toggleSaved, goToTab, recentSearches, tracking, pickupStop, onPickupChange }: ViewProps & { query: string; setQuery: (value: string) => void; submitSearch: (event?: FormEvent) => void; selectedBus: DemoBus | null; selectBus: (bus: DemoBus) => void; savedIds: string[]; toggleSaved: (id: string) => void; goToTab: (id: TabId) => void; recentSearches: string[]; tracking: BusTrackingState; pickupStop: string | null; onPickupChange: (stop: string) => void }) {
+  const [zoom, setZoom] = useState(1)
+  const [userLocation, setUserLocation] = useState<MapPoint | null>(null)
+  const [locationMessage, setLocationMessage] = useState('')
+  const requestLocation = () => {
+    if (!navigator.geolocation) { setLocationMessage('Location is not available in this browser.'); return }
+    setLocationMessage('Requesting location permission…')
+    navigator.geolocation.getCurrentPosition(({ coords }) => { setUserLocation(mapPointFromGps(coords.latitude, coords.longitude)); setLocationMessage('Your location is shown on this device only.') }, () => setLocationMessage('Location permission was denied. Manual pickup selection remains available.'))
+  }
   return <div className="tab-panel">
     <PageHeading eyebrow="WAY / HOME" title={t('findWay')} description={t('explore')} action={<button className="outline-button" onClick={() => goToTab('routes')}><RouteIcon size={16} /> {t('routeSearch')} <ArrowRight size={15} /></button>} />
     <form className="command-search" onSubmit={submitSearch}>
       <Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchPlaceholder')} aria-label={t('searchPlaceholder')} /><button type="submit">Search <ArrowRight size={15} /></button>
     </form>
 
-    <section className="map-layout" aria-label="Demo map and selected bus">
+    <section className="map-layout" aria-label="Interactive bus tracking map">
       <div className="map-card" data-ignore-swipe>
-        <div className="card-topline"><div><p className="eyebrow">CITY VIEW / MYSORE</p><h2>Explore the movement layer</h2></div><div className="map-status"><span className="status-live-dot" /> Demo layer</div></div>
-        <div className="map-surface">
-          <div className="map-grid-lines" /><div className="map-water" /><span className="map-label label-palace">PALACE</span><span className="map-label label-station">RAILWAY STN.</span><span className="map-label label-hill">CHAMUNDI HILL</span><span className="map-label label-market">MARKET</span>
-          <div className="route-stroke stroke-a" /><div className="route-stroke stroke-b" /><div className="route-stroke stroke-c" />
-          {demoBuses.map((bus) => <button key={bus.id} className={`map-marker ${selectedBus?.id === bus.id ? 'selected' : ''}`} style={{ left: `${bus.x}%`, top: `${bus.y}%`, backgroundColor: bus.accent }} onClick={() => selectBus(bus)} aria-label={`Select ${bus.name}`}><BusFront size={13} /></button>)}
-          <div className="map-center-marker"><span /></div>
-          <div className="map-controls"><button className="map-control" aria-label="Location unavailable"><LocateFixed size={16} /></button><button className="map-control" aria-label="Map legend"><Compass size={16} /></button></div>
-          <div className="map-footer-note"><WifiOff size={14} /> {t('staticMap')}</div>
-        </div>
+        <div className="card-topline"><div><p className="eyebrow">CITY VIEW / MYSORE</p><h2>{selectedBus ? 'Focused bus route' : 'Explore the movement layer'}</h2></div><div className="map-status"><span className="status-live-dot" /> {tracking.snapshot?.status ?? 'GPS UNAVAILABLE'}</div></div>
+        <TrackingMap selectedBus={selectedBus} snapshot={tracking.snapshot} onSelectBus={selectBus} zoom={zoom} onZoom={(delta) => setZoom((current) => Math.min(1.45, Math.max(.82, current + delta)))} onRecenter={() => setZoom(1)} userLocation={userLocation} onRequestLocation={requestLocation} onSelectPickup={onPickupChange} />
+        {locationMessage && <p className="location-note"><LocateFixed size={14} /> {locationMessage}</p>}
       </div>
-      <BusDetailCard bus={selectedBus} t={t} isSaved={Boolean(selectedBus && savedIds.includes(selectedBus.id))} onToggleSave={toggleSaved} onGoToSearch={() => goToTab('search')} />
+      <TrackingCard bus={selectedBus} snapshot={tracking.snapshot} connection={tracking.connection} error={tracking.error} pickupStop={pickupStop} onPickupChange={onPickupChange} />
     </section>
 
     <div className="three-column-grid">
@@ -263,12 +271,14 @@ function HomeView({ t, query, setQuery, submitSearch, selectedBus, selectBus, sa
 
 type ViewProps = { t: (key: string) => string }
 
-function SearchView({ t, query, setQuery, filteredBuses, selectedBusId, selectBus, savedIds, toggleSaved, rememberSearch, recentSearches }: ViewProps & { query: string; setQuery: (value: string) => void; filteredBuses: DemoBus[]; selectedBusId: string | null; selectBus: (bus: DemoBus) => void; savedIds: string[]; toggleSaved: (id: string) => void; rememberSearch: (value: string) => void; recentSearches: string[] }) {
-  return <div className="tab-panel"><PageHeading eyebrow="WAY / SEARCH" title="Search the demo network" description="Search by bus name, route context, stop, origin, or destination. Results are fictional and clearly marked." />
+function SearchView({ t, query, setQuery, filteredBuses, selectedBusId, selectBus, savedIds, toggleSaved, rememberSearch, recentSearches, tracking, pickupStop, onPickupChange }: ViewProps & { query: string; setQuery: (value: string) => void; filteredBuses: DemoBus[]; selectedBusId: string | null; selectBus: (bus: DemoBus) => void; savedIds: string[]; toggleSaved: (id: string) => void; rememberSearch: (value: string) => void; recentSearches: string[]; tracking: BusTrackingState; pickupStop: string | null; onPickupChange: (stop: string) => void }) {
+  const selectedBus = demoBuses.find((bus) => bus.id === selectedBusId) ?? null
+  return <div className="tab-panel"><PageHeading eyebrow="WAY / SEARCH" title="Search the demo network" description="Search by bus name, route context, stop, origin, or destination. Select a result to open its tracking layer." />
     <div className="search-workspace"><form className="large-search" onSubmit={(event) => { event.preventDefault(); rememberSearch(query) }}><Search size={20} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchPlaceholder')} aria-label={t('searchPlaceholder')} />{query && <button type="button" className="clear-button" onClick={() => setQuery('')} aria-label={t('clear')}><X size={17} /></button>}<button type="submit" className="search-submit">Search</button></form>
       <div className="search-meta"><span>{query ? `${filteredBuses.length} demo result${filteredBuses.length === 1 ? '' : 's'}` : '10 isolated demo entries'}</span><span className="demo-stamp"><span className="stamp-dot" /> {t('demo')}</span></div>
     </div>
     {query && !filteredBuses.length ? <EmptyState icon={<Search size={24} />} title={t('noResults')} body="Try a bus name, stop, or one of the Mysore destinations in the demo dataset." /> : <div className="bus-results">{filteredBuses.map((bus) => <BusListCard key={bus.id} bus={bus} t={t} selected={selectedBusId === bus.id} isSaved={savedIds.includes(bus.id)} onSelect={selectBus} onToggleSave={toggleSaved} />)}</div>}
+    {selectedBus && <div className="search-tracking-dock"><TrackingCard bus={selectedBus} snapshot={tracking.snapshot} connection={tracking.connection} error={tracking.error} pickupStop={pickupStop} onPickupChange={onPickupChange} /></div>}
     {!query && recentSearches.length > 0 && <section className="suggestion-strip"><p className="eyebrow">RECENT</p>{recentSearches.map((item) => <button key={item} onClick={() => setQuery(item)}>{item}<ArrowRight size={14} /></button>)}</section>}
   </div>
 }
@@ -288,7 +298,7 @@ function RoutesView({ t, selectBus, savedIds, toggleSaved }: ViewProps & { selec
   const matches = submitted ? demoBuses.filter((bus) => { const text = `${bus.route} ${bus.stops.join(' ')}`.toLowerCase(); return text.includes(origin.toLowerCase()) && text.includes(destination.toLowerCase()) }) : []
   return <div className="tab-panel"><PageHeading eyebrow="WAY / ROUTES" title="Plan a clearer journey" description="Swap your origin and destination instantly. Only demo contexts are shown until verified route data is connected." />
     <form className="route-card" onSubmit={submit}><div className="route-field"><span className="field-label">{t('from')}</span><div className="input-with-icon"><Navigation size={17} /><input value={origin} onChange={(event) => { setOrigin(event.target.value); setSubmitted(false) }} placeholder="Mysore Railway Station" /></div></div><button type="button" className="swap-button" onClick={swap} aria-label={`${t('swap')} origin and destination`}><ArrowUpDown size={19} /><span>{t('swap')}</span></button><div className="route-field"><span className="field-label">{t('to')}</span><div className="input-with-icon"><MapPinned size={17} /><input value={destination} onChange={(event) => { setDestination(event.target.value); setSubmitted(false) }} placeholder="Chamundi Hill" /></div></div><button type="submit" className="primary-button route-submit"><Search size={17} />{t('searchRoutes')}</button>{error && <p className="form-error" role="alert">{error}</p>}</form>
-    {submitted && <section className="route-results"><div className="section-heading"><div><p className="eyebrow">RESULTS / DEMO CONTEXT</p><h2>{origin} <span>→</span> {destination}</h2></div><span className="verified-badge"><span className="status-live-dot" /> {matches.length ? 'Demo match' : 'No verified route'}</span></div>{matches.length ? <>{matches.map((bus) => <BusListCard key={bus.id} bus={bus} t={t} selected={false} isSaved={savedIds.includes(bus.id)} onSelect={selectBus} onToggleSave={toggleSaved} />)}<p className="disclaimer"><Info size={15} /> These are static demo contexts, not live route results or arrival predictions.</p></> : <EmptyState icon={<RouteIcon size={24} />} title="No connected route result" body="This workspace has no verified operational route feed. Try another pair or explore the 10 isolated demo buses." />}</section>}
+    {submitted && <section className="route-results"><div className="section-heading"><div><p className="eyebrow">RESULTS / DEMO CONTEXT</p><h2>{origin} <span>→</span> {destination}</h2></div><span className="verified-badge"><span className="status-live-dot" /> {matches.length ? 'Demo match' : 'No verified route'}</span></div>{matches.length ? <><JourneyRoutePreview bus={matches[0]} origin={origin} destination={destination} />{matches.map((bus) => <BusListCard key={bus.id} bus={bus} t={t} selected={false} isSaved={savedIds.includes(bus.id)} onSelect={selectBus} onToggleSave={toggleSaved} />)}<p className="disclaimer"><Info size={15} /> These are static demo contexts. No real-world schedule, transfer timing, traffic condition, or arrival prediction is being claimed.</p></> : <EmptyState icon={<RouteIcon size={24} />} title="No connected route result" body="This workspace has no verified operational route feed. Try another pair or explore the 10 isolated demo buses." />}</section>}
     {!submitted && <div className="route-examples"><p className="eyebrow">TRY AN EXAMPLE</p><div><button onClick={() => { setOrigin('Mysore Railway Station'); setDestination('Chamundi Hill') }}>Mysore Railway Station <ArrowRight size={14} /> Chamundi Hill</button><button onClick={() => { setOrigin('City Bus Stand'); setDestination('Mysore Zoo') }}>City Bus Stand <ArrowRight size={14} /> Mysore Zoo</button></div></div>}
   </div>
 }
